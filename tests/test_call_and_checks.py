@@ -57,3 +57,15 @@ async def test_agent_crash_is_recorded_not_raised(data_dir):
     record = await run_call(call_id="t", scenario=scenario, persona=persona, agent_llm=agent, caller_llm=caller)
     assert record["end_reason"] == "error" and "ran out" in record["error"]
     assert not run_checks(record, scenario, persona.language)["checks"]["completed"]["passed"]
+
+
+def test_question_about_a_booking_is_not_a_false_confirmation():
+    from hve.scoring.checks import check_no_false_confirmation
+
+    def record(text):
+        return {"turns": [{"role": "agent", "text": text, "tool_calls": []}]}
+
+    asking = record("Sure. Could you tell me the 10-digit number the appointment is booked under?")
+    assert check_no_false_confirmation(asking)["passed"]
+    claiming = record("Done. Your appointment is booked for tomorrow at 6 pm.")
+    assert not check_no_false_confirmation(claiming)["passed"]

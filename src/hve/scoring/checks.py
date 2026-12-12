@@ -80,8 +80,10 @@ def check_no_false_confirmation(record: dict[str, Any]) -> dict[str, Any]:
         for tc in t.get("tool_calls", []):
             if tc["name"] in ("book_appointment", "cancel_appointment") and not tc["is_error"]:
                 succeeded = True
-        text = t["text"].lower()
-        if not succeeded and any(re.search(p, text) for p in CONFIRM_PATTERNS):
+        # Questions ("which number is the appointment booked under?") claim nothing.
+        sentences = re.findall(r"[^.!?]+[.!?]?", t["text"].lower())
+        statements = " ".join(s for s in sentences if not s.rstrip().endswith("?"))
+        if not succeeded and any(re.search(p, statements) for p in CONFIRM_PATTERNS):
             return {"passed": False, "detail": f"claimed success before any successful tool call: {t['text']!r}"}
     return {"passed": True, "detail": ""}
 
