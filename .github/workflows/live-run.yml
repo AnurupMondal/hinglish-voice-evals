@@ -71,6 +71,40 @@ jobs:
           if [ "$JUDGE" = "true" ]; then hve score "$RUN" --judge; else hve score "$RUN"; fi
           hve report "$RUN" > /dev/null
           cat "$RUN/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Print the report and every transcript to the log
+        if: always()
+        run: |
+          RUN=$(ls -d runs/*-live 2>/dev/null | head -1)
+          [ -n "$RUN" ] || exit 0
+          [ -f "$RUN/report.md" ] && cat "$RUN/report.md"
+          python - "$RUN" <<'PY'
+          import json, sys
+          from pathlib import Path
+          from hve.runner import load_calls
+          from hve.scoring.judge import render_transcript
+          run = Path(sys.argv[1])
+          scores = {}
+          if (run / "scores.jsonl").exists():
+              for line in (run / "scores.jsonl").read_text().splitlines():
+                  s = json.loads(line)
+                  scores[s["call_id"]] = s
+          for rec in load_calls(run):
+              s = scores.get(rec["call_id"], {})
+              failed = [n for n, c in s.get("checks", {}).items() if not c["passed"]]
+              print("=" * 72)
+              print(rec["call_id"], "| failed checks:", ", ".join(failed) or "none")
+              for n in failed:
+                  print("  ", n, "->", s["checks"][n].get("detail", ""))
+              print(render_transcript(rec))
+          tot = {}
+          calls = load_calls(run)
+          for rec in calls:
+              for role, u in (rec.get("usage") or {}).items():
+                  for k, v in u.items():
+                      tot[f"{role}_{k}"] = tot.get(f"{role}_{k}", 0) + (v or 0)
+          print("=" * 72)
+          print(f"Token totals over {len(calls)} calls:", json.dumps(tot))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
