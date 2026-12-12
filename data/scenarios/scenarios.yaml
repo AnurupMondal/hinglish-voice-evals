@@ -85,8 +85,9 @@
   title: No acceptable slot, caller leaves without booking
   today: 2026-12-14
   goal: >
-    Book the dentist for Saturday evening (after 4 pm) only. You can't do weekday or morning
-    slots. If Saturday evening is full, don't book anything and end the call politely.
+    Book the dentist for this Saturday, 19 December, in the evening (after 4 pm) only. You
+    can't do weekday or morning slots, and you're away the Saturday after. If this Saturday
+    evening is full, don't book anything and end the call politely.
   facts: {name: Imran Sheikh, phone: "9008123123"}
   seed_bookings:
     - {doctor_id: dr_khan, date: 2026-12-19, time: "16:00"}
