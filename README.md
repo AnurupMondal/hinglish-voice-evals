@@ -23,10 +23,10 @@ The plan and what's left are in [PLAN.md](PLAN.md).
 | Hard checks | Built, unit-tested |
 | LLM judge, hand-labelling tool, agreement (Cohen's kappa) | Judge run on every live call; not yet checked against hand labels |
 | Run comparison for regressions | Built |
-| Voice mode: Sarvam text-to-speech and speech-to-text in the loop, noise at a set SNR | Built, tested offline with fake speech; not yet run against Sarvam |
+| Voice mode: Sarvam text-to-speech and speech-to-text in the loop, noise at a set SNR | Built; run against Sarvam on 29 calls (scenarios s01 to s04), see below |
 | Hinglish text-to-speech front end | Built, unit-tested |
 | Live runs from GitHub Actions | Built and used for every result below |
-| Results from a live model | Text mode: a baseline and three rounds of fixes, see below |
+| Results from a live model | Text mode: a baseline and three rounds of fixes. Voice mode: a first partial run. See below |
 | Real-time streaming voice and barge-in | Not built |
 
 ## Results (12 December 2026, text mode)
@@ -52,8 +52,27 @@ persona pairs at least twice, scored by hard checks and an LLM judge. Full table
   live call without streaming.
 - **Cost** is about $0.13 a call including the judge.
 
-The judge's numbers are not yet checked against hand labels, and none of this has run with
-speech in the loop yet.
+The judge's numbers are not yet checked against hand labels.
+
+## Results (12 December 2026, voice mode, partial)
+
+The same agent with Sarvam speech-to-text and text-to-speech in the loop. The Sarvam account
+ran out of credit partway, so 29 of 64 calls finished, covering scenarios s01 to s04 only.
+Details: [voice run](results/2026-12-12-voice.md).
+
+| On the 29 finished calls | |
+|---|---|
+| Passed every hard check | 28 of 29 |
+| Transcriber word error rate on caller turns (median of calls) | 3.4% |
+| Phone numbers and times that reached the agent with every digit right | 46 of 47 turns |
+| Caller stops talking to agent audio ready, batch (median / p95) | 6.0 s / 9.5 s |
+
+- **The one failure was the suite's own front end**: names in its Hindi word list made an
+  English sentence look Hinglish, "the" was read as "थे", and the transcriber heard "three day
+  after tomorrow", so the agent booked the wrong day. Fixed, not yet rerun with speech.
+- **The first voice numbers were wrong**: the suite counted "nau aath chaar" for "984" as
+  errors and reported a 72.5% word error rate. Fixed before the numbers above.
+- **The agent caught the one lost digit** by noticing it heard only 9 and asking again.
 
 ## How a call works
 
