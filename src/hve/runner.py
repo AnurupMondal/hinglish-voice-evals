@@ -61,6 +61,7 @@ async def run_suite(
     concurrency: int,
     meta: dict[str, Any],
     on_done: Callable[[dict[str, Any], int, int], None] | None = None,
+    channel: Any = None,
 ) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest = {
@@ -89,6 +90,7 @@ async def run_suite(
                 record = await run_call(
                     call_id=spec.call_id, scenario=spec.scenario, persona=spec.persona,
                     agent_llm=agent_llm_factory(), caller_llm=caller_llm_factory(), seed=spec.seed,
+                    channel=channel,
                 )
             finally:
                 in_flight -= 1

@@ -6,14 +6,16 @@ import random
 import time
 import traceback
 from dataclasses import asdict
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..clinic.agent import ClinicAgent
 from ..clinic.db import ClinicDB
 from ..llm import LLM
 from .caller import Caller
-from .noise import add_line_noise
 from .scenario import Persona, Scenario
+
+if TYPE_CHECKING:
+    from ..voice.channel import Channel
 
 MAX_TURNS = 16
 
@@ -27,7 +29,11 @@ async def run_call(
     caller_llm: LLM,
     seed: int = 0,
     max_turns: int = MAX_TURNS,
+    channel: "Channel | None" = None,
 ) -> dict[str, Any]:
+    if channel is None:
+        from ..voice.channel import TextChannel
+        channel = TextChannel()
     db = ClinicDB(today=scenario.today)
     db.seed(scenario.seed_bookings)
     agent = ClinicAgent(agent_llm, db, scenario.today)
@@ -42,12 +48,16 @@ async def run_call(
     agent_text = agent.greeting
 
     try:
+        voice = await channel.agent_out(agent.greeting, f"{call_id}_t00_agent")
+        if voice:
+            turns[0]["voice"] = voice
         for _ in range(max_turns):
             said, hung_up, caller_ms, caller_usage = await caller.speak(agent_text)
             for k, v in caller_usage.items():
                 usage["caller"][k] = usage["caller"].get(k, 0) + v
-            heard = add_line_noise(said, persona.line_noise, rng)
-            turns.append({"role": "caller", "text": said, "heard": heard, "latency_ms": caller_ms})
+            heard, voice = await channel.caller_to_agent(said, persona, rng, f"{call_id}_t{len(turns):02d}_caller")
+            turns.append({"role": "caller", "text": said, "heard": heard, "latency_ms": caller_ms,
+                          **({"voice": voice} if voice else {})})
             if hung_up:
                 end_reason = "caller_hangup"
                 break
@@ -62,6 +72,10 @@ async def run_call(
                 "llm_latencies_ms": reply.llm_latencies_ms,
                 "stop_reason": reply.stop_reason,
             })
+            if reply.text:
+                voice = await channel.agent_out(reply.text, f"{call_id}_t{len(turns) - 1:02d}_agent")
+                if voice:
+                    turns[-1]["voice"] = voice
             agent_text = reply.text
             if any(tc.name == "transfer_to_human" and not tc.is_error for tc in reply.tool_calls):
                 end_reason = "transferred"

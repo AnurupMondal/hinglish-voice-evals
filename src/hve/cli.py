@@ -20,6 +20,59 @@ def _progress(record, done, total):
     print(f"[{done:>3}/{total}] {record['call_id']:<48} {status}", flush=True)
 
 
+def _make_channel(args, out: Path):
+    """None for text mode; otherwise a VoiceChannel with fake or Sarvam speech."""
+    if not args.voice:
+        return None
+    from .voice.audio import load_noise
+    from .voice.channel import VoiceChannel
+    from .voice.providers import FakeSTT, FakeTTS, SarvamConfig, SarvamSTT, SarvamTTS
+
+    if args.voice == "fake":
+        stt, agent_tts, caller_tts = FakeSTT(), FakeTTS(), FakeTTS()
+    else:
+        cfg = SarvamConfig.from_env()
+        stt, agent_tts, caller_tts = SarvamSTT(cfg), SarvamTTS(cfg, cfg.agent_voice), SarvamTTS(cfg, cfg.caller_voice)
+    return VoiceChannel(
+        stt=stt, agent_tts=agent_tts, caller_tts=caller_tts, frontend=not args.no_frontend,
+        noise=load_noise(Path(args.noise)) if args.noise else None,
+        audio_dir=out / "audio" if args.save_audio else None,
+        default_snr_db=args.snr_db,
+    )
+
+
+def cmd_speak(args) -> int:
+    """Show what the text-to-speech front end does to a line, and optionally say it."""
+    from .voice.frontend import is_hinglish, to_speakable
+
+    text = to_speakable(args.text) if not args.no_frontend else args.text
+    print(text)
+    if args.out:
+        from .voice.audio import to_wav
+        from .voice.providers import SarvamConfig, SarvamTTS
+
+        cfg = SarvamConfig.from_env()
+
+        async def say():
+            audio, ms = await SarvamTTS(cfg, args.voice or cfg.agent_voice).synthesize(
+                text, "hi-IN" if is_hinglish(args.text) else "en-IN")
+            Path(args.out).write_bytes(to_wav(audio))
+            print(f"Wrote {args.out} ({audio.seconds:.1f} s of audio, {ms:.0f} ms)")
+
+        asyncio.run(say())
+    return 0
+
+
+def cmd_gaps(args) -> int:
+    """Latin-script words the front end left in a run's Hinglish lines, most common first."""
+    from .voice.frontend import unmapped_words
+
+    texts = [t["text"] for rec in load_calls(Path(args.run)) for t in rec["turns"] if t.get("text")]
+    for word, n in unmapped_words(texts).most_common(args.top):
+        print(f"{n:>5}  {word}")
+    return 0
+
+
 def cmd_run(args) -> int:
     personas = load_personas(Path(args.personas))
     scenarios = load_scenarios(Path(args.scenarios))
@@ -38,6 +91,7 @@ def cmd_run(args) -> int:
         caller_f = lambda: ClaudeLLM(settings.caller, refusal_fallback=settings.refusal_fallback)
     name = datetime.now().strftime("%Y%m%d-%H%M%S") + (f"-{args.label}" if args.label else "")
     out = Path(args.out) / name
+    channel = _make_channel(args, out)
     meta = {
         "dry_run": args.dry_run,
         "agent_model": "dry-run" if args.dry_run else settings.agent.model,
@@ -46,10 +100,14 @@ def cmd_run(args) -> int:
         "scenarios_path": str(Path(args.scenarios).resolve()),
         "personas_path": str(Path(args.personas).resolve()),
         "label": args.label,
+        "voice": args.voice or "off (text mode)",
+        "frontend": bool(args.voice) and not args.no_frontend,
+        "default_snr_db": args.snr_db if args.voice else None,
     }
     print(f"Running {len(specs)} calls, {args.concurrency} at a time -> {out}")
     asyncio.run(run_suite(specs, agent_llm_factory=agent_f, caller_llm_factory=caller_f, out_dir=out,
-                          concurrency=args.concurrency, meta=meta, on_done=_progress))
+                          concurrency=args.concurrency, meta=meta, on_done=_progress,
+                          channel=channel))
     print(f"Done. Next: hve score {out}")
     return 0
 
@@ -178,7 +236,27 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--label", default="")
     r.add_argument("--out", default="runs")
     r.add_argument("--dry-run", action="store_true", help="scripted fakes, no API calls")
+    r.add_argument("--voice", choices=["fake", "sarvam"],
+                   help="put speech in the loop: 'sarvam' for real text-to-speech and speech-to-text, "
+                        "'fake' to test the voice path offline")
+    r.add_argument("--no-frontend", action="store_true", help="send Roman Hinglish to the voice as is")
+    r.add_argument("--snr-db", type=float, default=20.0,
+                   help="line quality for personas that don't set their own (default 20 dB)")
+    r.add_argument("--noise", help="WAV of background noise to mix in (default: white noise)")
+    r.add_argument("--save-audio", action="store_true", help="keep every turn's audio in the run folder")
     r.set_defaults(func=cmd_run)
+
+    sp = sub.add_parser("speak", help="show the text-to-speech front end's output for a line")
+    sp.add_argument("text")
+    sp.add_argument("--out", help="also say it with Sarvam and write this WAV file")
+    sp.add_argument("--voice", help="Sarvam speaker id (default: the agent's voice)")
+    sp.add_argument("--no-frontend", action="store_true")
+    sp.set_defaults(func=cmd_speak)
+
+    g = sub.add_parser("gaps", help="words the front end left in Latin script in a run's Hinglish")
+    g.add_argument("run")
+    g.add_argument("--top", type=int, default=40)
+    g.set_defaults(func=cmd_gaps)
 
     s = sub.add_parser("score", help="run hard checks (and the LLM judge with --judge)")
     s.add_argument("run")

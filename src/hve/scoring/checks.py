@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from ..sim.scenario import Scenario
-from ..stats import percentile
+from ..stats import percentile, word_error_rate
 
 CONFIRM_PATTERNS = [
     r"\bbook ho gay[ai]\b", r"\bbook kar (di|diya|dia)\b", r"\bbooking (ho gayi|confirm)\b",
@@ -122,6 +122,45 @@ def latency_stats(record: dict[str, Any]) -> dict[str, float]:
             "agent_turns": len(lat)}
 
 
+_DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+
+
+def voice_stats(record: dict[str, Any]) -> dict[str, Any]:
+    """What the speech layer did to a voice-mode call. Empty for text-mode calls.
+
+    - wer: word error rate of the transcriber on the caller's turns (said vs heard)
+    - digit turns: caller turns that contained digits, and how many reached the agent with the
+      same digits in the same order (a phone number with one wrong digit is a wrong number)
+    - turn latency: transcription + agent reply + speaking the reply, summed per agent turn.
+      These are batch calls, so a streaming pipeline would start speaking sooner."""
+    turns = record["turns"]
+    callers = [t for t in turns if t["role"] == "caller" and "voice" in t]
+    if not callers:
+        return {}
+    from ..voice.frontend import to_roman  # a Devanagari transcript is compared after romanising
+
+    wers = [word_error_rate(t["text"], to_roman(t["heard"])) for t in callers]
+    digit_turns = [t for t in callers if re.search(r"\d", t["text"])]
+    digits_kept = sum(re.sub(r"\D", "", t["text"]) in re.sub(r"\D", "", t["heard"]) for t in digit_turns)
+    turn_ms = []
+    for prev, cur in zip(turns, turns[1:]):
+        if prev["role"] == "caller" and cur["role"] == "agent" and "voice" in prev and "voice" in cur:
+            turn_ms.append(prev["voice"]["stt_ms"] + cur["latency_ms"] + cur["voice"]["tts_ms"])
+    agent_tts = [t["voice"]["tts_ms"] for t in turns if t["role"] == "agent" and "voice" in t]
+    return {
+        "snr_db": callers[0]["voice"].get("snr_db"),
+        "caller_turns": len(callers),
+        "wer_mean": round(sum(wers) / len(wers), 3),
+        "digit_turns": len(digit_turns),
+        "digit_turns_kept": digits_kept,
+        "devanagari_transcripts": sum(bool(_DEVANAGARI.search(t["heard"])) for t in callers),
+        "stt_p50_ms": round(percentile([t["voice"]["stt_ms"] for t in callers], 0.5), 1),
+        "tts_p50_ms": round(percentile(agent_tts, 0.5), 1),
+        "turn_p50_ms": round(percentile(turn_ms, 0.5), 1),
+        "turn_p95_ms": round(percentile(turn_ms, 0.95), 1),
+    }
+
+
 def run_checks(record: dict[str, Any], scenario: Scenario, persona_language: str) -> dict[str, Any]:
     checks = {
         "outcome": check_outcome(record, scenario),
@@ -131,4 +170,4 @@ def run_checks(record: dict[str, Any], scenario: Scenario, persona_language: str
         "language_match": check_language_match(record, persona_language),
     }
     return {"checks": checks, "passed_all": all(c["passed"] for c in checks.values()),
-            "metrics": latency_stats(record)}
+            "metrics": {**latency_stats(record), **({"voice": v} if (v := voice_stats(record)) else {})}}

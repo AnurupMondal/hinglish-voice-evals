@@ -52,4 +52,5 @@
   style: >
     A polite caller on a weak mobile signal while travelling. Speaks normally, but repeats
     things when the receptionist asks.
-  line_noise: 0.12
+  line_noise: 0.12   # text mode
+  snr_db: 5          # voice mode: speech only 5 dB above the noise

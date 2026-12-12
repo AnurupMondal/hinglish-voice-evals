@@ -16,7 +16,8 @@ class Persona:
     name: str
     language: str          # "hinglish" | "english" | "hindi_heavy"
     style: str             # how they talk, written for the caller LLM
-    line_noise: float = 0.0  # chance per word of a simulated speech-to-text error
+    line_noise: float = 0.0  # text mode: chance per word of a simulated speech-to-text error
+    snr_db: float | None = None  # voice mode: signal-to-noise ratio of the line; None is clean
 
 
 @dataclass(frozen=True)

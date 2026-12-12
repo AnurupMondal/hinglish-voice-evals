@@ -49,9 +49,39 @@ def build_report(run_dir: Path) -> str:
 
     lat = [s["metrics"]["agent_turn_p50_ms"] for s in scores if s["metrics"]["agent_turns"]]
     lat95 = [s["metrics"]["agent_turn_p95_ms"] for s in scores if s["metrics"]["agent_turns"]]
-    out += ["", "## Agent reply time (text mode: LLM and tools, no speech)", "",
+    out += ["", "## Agent reply time (LLM and tools only, no speech)", "",
             f"- Median of per-call medians: {percentile(lat, 0.5):.0f} ms",
             f"- p95 across calls of per-call p95: {percentile(lat95, 0.95):.0f} ms"]
+
+    voiced = [s for s in scores if s["metrics"].get("voice")]
+    if voiced:
+        v = [s["metrics"]["voice"] for s in voiced]
+        dt, dk = sum(x["digit_turns"] for x in v), sum(x["digit_turns_kept"] for x in v)
+        out += ["", "## Voice (speech-to-text and text-to-speech in the loop)", "",
+                f"- Voice: {manifest.get('voice')}, text-to-speech front end "
+                f"{'on' if manifest.get('frontend') else 'off'}",
+                f"- Transcriber word error rate on caller turns, median of calls: "
+                f"{percentile([x['wer_mean'] for x in v], 0.5):.1%}",
+                f"- Caller turns with digits that reached the agent intact: {dk}/{dt}"
+                + (f" ({dk / dt:.0%})" if dt else ""),
+                f"- Transcripts that came back in Devanagari: {sum(x['devanagari_transcripts'] for x in v)}"
+                f"/{sum(x['caller_turns'] for x in v)} caller turns",
+                f"- Speech-to-text, median per call: {percentile([x['stt_p50_ms'] for x in v], 0.5):.0f} ms; "
+                f"text-to-speech: {percentile([x['tts_p50_ms'] for x in v], 0.5):.0f} ms",
+                f"- Caller stops to agent audio ready (transcribe + reply + speak, batch): median "
+                f"{percentile([x['turn_p50_ms'] for x in v], 0.5):.0f} ms, p95 "
+                f"{percentile([x['turn_p95_ms'] for x in v], 0.95):.0f} ms",
+                "", "| Line (SNR) | Calls | All checks | Word error rate | Digits intact |", "|---|---|---|---|---|"]
+        by_snr: dict[Any, list] = defaultdict(list)
+        for s in voiced:
+            by_snr[s["metrics"]["voice"]["snr_db"]].append(s)
+        for snr in sorted(by_snr, key=lambda x: (x is None, x if x is not None else 0)):
+            rows = by_snr[snr]
+            vv = [r["metrics"]["voice"] for r in rows]
+            d_t, d_k = sum(x["digit_turns"] for x in vv), sum(x["digit_turns_kept"] for x in vv)
+            label = "clean" if snr is None else f"{snr:g} dB"
+            out.append(f"| {label} | {len(rows)} | {_rate(rows, lambda r: r['passed_all'])} | "
+                       f"{percentile([x['wer_mean'] for x in vv], 0.5):.1%} | {d_k}/{d_t} |")
 
     for key, title in (("persona_id", "By persona"), ("scenario_id", "By scenario")):
         groups: dict[str, list] = defaultdict(list)
