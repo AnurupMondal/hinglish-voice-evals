@@ -13,6 +13,8 @@ from typing import Any, Protocol
 from .config import RoleConfig
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Models that accept the server-side refusal fallback. Others (Haiku 5.5, for one) don't.
+FALLBACK_MODELS = ("claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5")
 
 
 @dataclass
@@ -50,7 +52,7 @@ class ClaudeLLM:
         import anthropic
 
         self.role = role
-        self.refusal_fallback = refusal_fallback
+        self.refusal_fallback = refusal_fallback and role.model.startswith(FALLBACK_MODELS)
         # The SDK resolves credentials itself: ANTHROPIC_API_KEY, or an `ant auth login` profile.
         self.client = client or anthropic.AsyncAnthropic(max_retries=4)
 
