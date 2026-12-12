@@ -25,7 +25,7 @@ goes into the README that hasn't been run and measured.
 | 1. Smoke run: 10 calls, read every transcript, fix the caller prompt if it breaks character | done 12 Dec: 9/10 passed; the one failure was the simulated caller hanging up before the booking, now fixed | done |
 | 2. Full text run: 64 pairs x 2 repeats = 128 calls, with the judge | done 12 Dec: 136 calls in two runs, 122 passed every hard check; see results/2026-12-12-baseline.md | done |
 | 3. Hand-label 30 calls (`hve label`), measure judge agreement (`hve agreement`) | about an hour of your time | 1 hour |
-| 4. Voice run: 64 calls through Sarvam, then the same with the front end off | partly done 12 Dec: 29 of 64 calls finished before the Sarvam account ran out of credit, 28 passed; see results/2026-12-12-voice.md. The rest and the front-end-off run need Sarvam credit | about 15 minutes once there is credit |
+| 4. Voice run: 64 calls through Sarvam, then the same with the front end off | mostly done 12 Dec: 46 of 64 calls finished (s01 to s07), 45 passed; see results/2026-12-12-voice.md. s08 to s10 and the front-end-off run need more Sarvam credit | about 15 minutes once there is credit |
 | 5. Write-up: failure kinds with counts, transcript excerpts, voice numbers, judge agreement; results into the README | nothing; the text-mode part is in results/ and the README | a few hours |
 | 5a. Rerun after the agent fixes and compare, to show the suite catching and confirming a fix | done 12 Dec: three rounds, 127 of 128 in the final run; see results/2026-12-12-after-fixes.md | done |
 | 6. Make the repo public and link it in the application | your call | minutes |
