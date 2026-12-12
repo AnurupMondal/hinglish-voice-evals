@@ -65,9 +65,10 @@ No result in this README comes from a live model yet. Numbers will be added as t
 ```
 
 Everything runs in text mode today. Voice mode will put the same agent behind a Pipecat
-pipeline (speech-to-text, Claude, Hindi text-to-speech fed through the Roman-to-Devanagari
-pipeline from [AnurupMondal/tts](https://github.com/AnurupMondal/tts)), and replace the
-simulated line noise with real noise mixed into audio.
+pipeline (speech-to-text, Claude, then Hindi text-to-speech behind a small Roman-to-Devanagari
+front end built in this repo), and replace the simulated line noise with real noise mixed
+into audio. The voice part needs its own speech-to-text and text-to-speech accounts; see
+[PLAN.md](PLAN.md).
 
 ## Quick start
 

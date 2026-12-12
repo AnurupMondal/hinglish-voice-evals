@@ -13,7 +13,7 @@ for voice agents, with measured results and a short write-up of where the agent 
 |---|---|---|
 | Claude API credentials | Day 2 | `ant auth login`, or an `ANTHROPIC_API_KEY`. Runs cost money: start with 10 calls. |
 | Speech-to-text account (Sarvam AI or Google Cloud Speech-to-Text) | Day 5 | Pick after comparing both on Hinglish numbers. Sarvam is built for Indian code-mixed speech. |
-| Google Cloud Text-to-Speech | Day 5 | Already set up for the TTS bot (Chirp 3 HD, `hi-IN`). |
+| Text-to-speech account (Sarvam AI Bulbul or Google Cloud Text-to-Speech) | Day 5 | Needs a fresh setup: an API key, or a new Google Cloud project with the Text-to-Speech API on and a service-account key. If you pick Sarvam for both, one key covers speech-to-text and text-to-speech. |
 | GitHub Actions secret `ANTHROPIC_API_KEY` | Day 4 | Only if you want regression runs in CI. |
 
 ## Week 1: text mode, end to end
@@ -51,18 +51,22 @@ for voice agents, with measured results and a short write-up of where the agent 
 
 ### Day 5: the agent speaks
 - Put the same agent behind a Pipecat pipeline: transport, voice activity detection,
-  speech-to-text, Claude with the same tools, Google Chirp 3 HD `hi-IN`.
+  speech-to-text, Claude with the same tools, then a Hindi text-to-speech voice
+  (Sarvam Bulbul or Google Chirp 3 HD `hi-IN`, whichever you set up).
 - Talk to it from your browser with Pipecat's WebRTC client. Try your own Hinglish.
 - Learn: a voice pipeline's parts, turn-taking, where latency comes from.
 
 ### Day 6: Hinglish text-to-speech front end
-- The agent writes Roman-script Hinglish. A Hindi voice reads that badly; your TTS bot's
-  pipeline (`processMessage` in AnurupMondal/tts) turns it into Devanagari Hindi with English
-  words kept in Latin. Expose it as a small HTTP endpoint and put it in front of TTS for both
-  the agent and the callers.
+- The agent writes Roman-script Hinglish, and a Hindi voice often reads that badly
+  ("kal" as "cal", numbers in English). Build a small front end in this repo that turns
+  Roman Hinglish into Devanagari Hindi, keeps English words in Latin, and spells out
+  dates, times and phone numbers the way a receptionist says them. It sits in front of
+  text-to-speech for both the agent and the callers.
+- It lives here, in Python, so the suite doesn't depend on any other project being up.
+  The approach in your old TTS bot repo is a useful reference, but nothing here relies on it.
 - Measure: with and without it, on the same 20 agent lines (listen, then a speech-to-text
   round trip as a rough automatic check).
-- Learn: reuse across services and languages (Node and Python), text normalisation for TTS.
+- Learn: text normalisation for TTS, why code-mixed text trips up voices.
 
 ### Day 7: the caller calls
 - A second Pipecat bot plays the persona: caller LLM, TTS, then audio into the agent over a
