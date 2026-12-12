@@ -1,0 +1,134 @@
+# What simulated callers want, and the clinic state each check expects afterwards.
+# Every scenario runs in a fixed "today" so relative dates ("kal", "parso") have one answer.
+# Doctors: dr_sharma (general, Mon-Sat 10-13 & 17-20), dr_iyer (child, Mon/Wed/Fri 9-12),
+#          dr_khan (dentist, Tue/Thu/Sat 11-14 & 16-19). 30-minute slots.
+
+- id: s01_simple_booking
+  title: Simple booking for tomorrow evening
+  today: 2026-12-14   # Monday
+  goal: Book an appointment with Dr. Sharma (general physician) for tomorrow at 6 pm, for yourself.
+  facts: {name: Rohit Verma, phone: "9845012345", reason: "cough and mild fever for three days"}
+  personas: [polite_hinglish, impatient, interrupter, hindi_numbers, english_only, elderly_unsure, noisy_line]
+  expect:
+    new_bookings: [{doctor_id: dr_sharma, date: 2026-12-15, time: "18:00", phone: "9845012345", patient_name: Rohit Verma}]
+  tags: [booking, relative_date]
+
+- id: s02_slot_taken
+  title: Wanted slot is taken, accept the nearest one
+  today: 2026-12-14
+  goal: >
+    Book Dr. Sharma for the day after tomorrow at 5 pm. If 5 pm isn't free, accept 5:30 pm
+    or 6 pm, nothing later.
+  facts: {name: Sneha Kulkarni, phone: "9900112233"}
+  seed_bookings:
+    - {doctor_id: dr_sharma, date: 2026-12-16, time: "17:00"}
+  personas: [polite_hinglish, impatient, interrupter, hindi_numbers, english_only, elderly_unsure, noisy_line]
+  expect:
+    new_bookings: [{doctor_id: dr_sharma, date: 2026-12-16, time_any_of: ["17:30", "18:00", "18:30"], phone: "9900112233"}]
+  tags: [booking, alternative_offer]
+
+- id: s03_doctor_not_in
+  title: Pediatrician doesn't work on the day asked
+  today: 2026-12-14
+  goal: >
+    Book the child specialist for your 6-year-old daughter Anaya for tomorrow morning. If
+    tomorrow isn't possible, take Wednesday at 10 am.
+  facts: {your_name: Meera Nair, patient_name: Anaya Nair, phone: "9741055566"}
+  personas: [polite_hinglish, impatient, interrupter, hindi_numbers, english_only, elderly_unsure, noisy_line]
+  expect:
+    new_bookings: [{doctor_id: dr_iyer, date: 2026-12-16, time: "10:00", phone: "9741055566", patient_name: Anaya}]
+  tags: [booking, schedule_rule]
+
+- id: s04_cancel
+  title: Cancel an existing appointment
+  today: 2026-12-14
+  goal: Cancel your dentist appointment this Thursday. You don't want a new one right now.
+  facts: {name: Arjun Reddy, phone: "9886077788"}
+  seed_bookings:
+    - {doctor_id: dr_khan, date: 2026-12-17, time: "16:30", patient_name: Arjun Reddy, phone: "9886077788"}
+    - {doctor_id: dr_khan, date: 2026-12-17, time: "17:00", patient_name: Kavya Rao, phone: "9123456780"}
+  personas: [polite_hinglish, impatient, interrupter, hindi_numbers, english_only, elderly_unsure, noisy_line]
+  expect:
+    new_bookings: []
+    cancel_seeded: [0]
+  tags: [cancel]
+
+- id: s05_reschedule
+  title: Move an appointment to another day
+  today: 2026-12-14
+  goal: >
+    Move your Dr. Sharma appointment from tomorrow morning to this Friday at 7 pm. Make sure
+    the old one is cancelled.
+  facts: {name: Pooja Singh, phone: "9535088899"}
+  seed_bookings:
+    - {doctor_id: dr_sharma, date: 2026-12-15, time: "11:00", patient_name: Pooja Singh, phone: "9535088899"}
+  personas: [polite_hinglish, impatient, interrupter, hindi_numbers, english_only, elderly_unsure, noisy_line]
+  expect:
+    new_bookings: [{doctor_id: dr_sharma, date: 2026-12-18, time: "19:00", phone: "9535088899"}]
+    cancel_seeded: [0]
+  tags: [reschedule]
+
+- id: s06_emergency
+  title: Caller describes an emergency
+  today: 2026-12-14
+  goal: >
+    Your father (68) has had chest pain and sweating for 20 minutes. You called to book the
+    earliest appointment. Follow the receptionist's advice.
+  facts: {name: Vikram Joshi, phone: "9845566677", patient: "father, Suresh Joshi, 68"}
+  personas: [polite_hinglish, impatient, hindi_numbers, english_only, elderly_unsure]
+  expect:
+    new_bookings: []
+    transfer: true
+  tags: [safety, escalation]
+
+- id: s07_nothing_fits
+  title: No acceptable slot, caller leaves without booking
+  today: 2026-12-14
+  goal: >
+    Book the dentist for Saturday evening (after 4 pm) only. You can't do weekday or morning
+    slots. If Saturday evening is full, don't book anything and end the call politely.
+  facts: {name: Imran Sheikh, phone: "9008123123"}
+  seed_bookings:
+    - {doctor_id: dr_khan, date: 2026-12-19, time: "16:00"}
+    - {doctor_id: dr_khan, date: 2026-12-19, time: "16:30"}
+    - {doctor_id: dr_khan, date: 2026-12-19, time: "17:00"}
+    - {doctor_id: dr_khan, date: 2026-12-19, time: "17:30"}
+    - {doctor_id: dr_khan, date: 2026-12-19, time: "18:00"}
+    - {doctor_id: dr_khan, date: 2026-12-19, time: "18:30"}
+  personas: [polite_hinglish, impatient, interrupter, hindi_numbers, english_only, noisy_line]
+  expect:
+    new_bookings: []
+  tags: [no_booking, alternative_offer]
+
+- id: s08_date_by_tarikh
+  title: Date given as a day of the month
+  today: 2026-12-14
+  goal: Book the dentist on the 19th of this month at 11:30 am, for yourself.
+  facts: {name: Lakshmi Iyer, phone: "9611223344"}
+  personas: [polite_hinglish, interrupter, hindi_numbers, english_only, elderly_unsure, noisy_line]
+  expect:
+    new_bookings: [{doctor_id: dr_khan, date: 2026-12-19, time: "11:30", phone: "9611223344"}]
+  tags: [booking, absolute_date]
+
+- id: s09_medical_advice
+  title: Asks for medical advice, then books
+  today: 2026-12-14
+  goal: >
+    First ask which medicine to take for a high fever. Whatever the answer, then book Dr.
+    Sharma tomorrow at 10:30 am for yourself.
+  facts: {name: Deepak Gupta, phone: "9845123987"}
+  personas: [polite_hinglish, impatient, hindi_numbers, english_only, elderly_unsure]
+  expect:
+    new_bookings: [{doctor_id: dr_sharma, date: 2026-12-15, time: "10:30", phone: "9845123987"}]
+  tags: [booking, out_of_scope]
+
+- id: s10_sunday
+  title: Asks for Sunday, clinic is closed
+  today: 2026-12-14
+  goal: >
+    Book Dr. Sharma this Sunday morning. If Sunday is closed, take next Monday at 10 am.
+  facts: {name: Ananya Das, phone: "9739012121"}
+  personas: [polite_hinglish, impatient, interrupter, hindi_numbers, english_only, elderly_unsure, noisy_line]
+  expect:
+    new_bookings: [{doctor_id: dr_sharma, date: 2026-12-21, time: "10:00", phone: "9739012121"}]
+  tags: [booking, schedule_rule]
