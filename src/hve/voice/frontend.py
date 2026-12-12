@@ -18,7 +18,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 
-from .lexicon import AMBIGUOUS, HINDI
+from .lexicon import AMBIGUOUS, HINDI, NAMES
 
 _TOKEN = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?|\d+|\s+|.", re.DOTALL)
 _PHONE = re.compile(r"(?<!\d)(\d{5})[\s-]?(\d{5})(?!\d)|(?<!\d)(\d{3,4})[\s-](\d{3})[\s-](\d{3,4})(?!\d)")
@@ -26,8 +26,8 @@ _DR = re.compile(r"\bDr\.?\s", re.IGNORECASE)
 
 
 def is_hinglish(text: str) -> bool:
-    """True when the sentence has at least one Hindi word that isn't also an English word."""
-    return any(w in HINDI and w not in AMBIGUOUS for w in re.findall(r"[a-z]+", text.lower()))
+    """True when the sentence has at least one Hindi word that isn't also an English word or a name."""
+    return any(w in HINDI and w not in AMBIGUOUS and w not in NAMES for w in re.findall(r"[a-z]+", text.lower()))
 
 
 def _space_digits(m: re.Match) -> str:

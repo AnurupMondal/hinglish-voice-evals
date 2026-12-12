@@ -82,3 +82,8 @@ AMBIGUOUS: frozenset[str] = frozenset({
     "char", "che", "ki", "ka", "ke", "ho", "ye", "na", "ja", "aa", "mat", "bas", "das", "din", "tum",
     "kar", "beta", "koi", "sab", "lag", "dekh", "mil", "rakh", "baat", "fir", "di", "wo", "se",
 })
+
+# Names written in Devanagari inside a Hinglish sentence, but never evidence that a sentence is
+# Hindi: "Hi Priya, I'd like to see Dr. Sharma" is English, and reading its "the" as "थे" made
+# the transcriber hear "three day after tomorrow" in a real run.
+NAMES: frozenset[str] = frozenset({"sehat", "priya", "sharma", "iyer", "khan"})

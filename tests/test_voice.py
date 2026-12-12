@@ -143,3 +143,18 @@ def test_a_wrong_digit_still_counts():
     said, heard = "9845012345", "nau aath chaar paanch shoonya ek do teen chaar saat"
     assert word_error_rate(normalize(said), normalize(heard)) == 0.1
     assert digits(said) not in digits(heard)
+
+
+def test_names_do_not_make_an_english_sentence_hindi():
+    # From a real run: "the" became "थे" and the transcriber heard "three day after tomorrow".
+    from hve.voice.frontend import to_speakable
+
+    s = "Hi Priya, I'd like to book an appointment with Dr. Sharma for the day after tomorrow at 5 pm, please."
+    assert to_speakable(s) == s.replace("Dr. ", "Doctor ")
+    assert "शर्मा" in to_speakable("Ji, Dr. Sharma ka slot free hai.")
+
+
+def test_other_spellings_of_digits():
+    from hve.voice.normalize import digits
+
+    assert digits("Nav saat chaar ek shunya paanch paanch paanch chha chha.") == "9741055566"

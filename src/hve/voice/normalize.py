@@ -25,15 +25,16 @@ NUMBER_WORDS: dict[str, str] = {
     "teen": "3", "three": "3",
     "chaar": "4", "char": "4", "four": "4",
     "paanch": "5", "panch": "5", "five": "5",
-    "chhah": "6", "chhe": "6", "chheh": "6", "chah": "6", "che": "6", "six": "6",
+    "chhah": "6", "chhe": "6", "chheh": "6", "chah": "6", "chha": "6", "che": "6", "six": "6",
     "saat": "7", "seven": "7",
     "aath": "8", "eight": "8",
-    "nau": "9", "nine": "9",
+    "nau": "9", "nav": "9", "nine": "9",
     "das": "10", "ten": "10",
     "gyarah": "11", "gyaarah": "11", "eleven": "11",
     "barah": "12", "baarah": "12", "twelve": "12",
     "terah": "13", "chaudah": "14", "pandrah": "15", "solah": "16",
-    "satrah": "17", "atharah": "18", "attharah": "18", "unnis": "19", "bees": "20",
+    "satrah": "17", "atharah": "18", "athaarah": "18", "attharah": "18", "unnis": "19", "unnees": "19",
+    "bees": "20", "tees": "30",
 }
 
 SPELLINGS: dict[str, str] = {
