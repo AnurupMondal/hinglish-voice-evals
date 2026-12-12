@@ -34,7 +34,16 @@ NUMBER_WORDS: dict[str, str] = {
     "barah": "12", "baarah": "12", "twelve": "12",
     "terah": "13", "chaudah": "14", "pandrah": "15", "solah": "16",
     "satrah": "17", "atharah": "18", "athaarah": "18", "attharah": "18", "unnis": "19", "unnees": "19",
-    "bees": "20", "tees": "30",
+    "bees": "20", "ikkees": "21", "baees": "22", "teis": "23", "chaubees": "24", "pachchees": "25",
+    "chabbis": "26", "chhabbees": "26", "sattaees": "27", "atthaees": "28", "untees": "29",
+    "tees": "30", "ikattis": "31",
+    # English tens and the ordinals used for dates ("the 16th", "the sixteenth")
+    "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50",
+    "first": "1", "second": "2", "third": "3", "fourth": "4", "fifth": "5", "sixth": "6",
+    "seventh": "7", "eighth": "8", "ninth": "9", "tenth": "10", "eleventh": "11",
+    "twelfth": "12", "thirteenth": "13", "fourteenth": "14", "fifteenth": "15",
+    "sixteenth": "16", "seventeenth": "17", "eighteenth": "18", "nineteenth": "19",
+    "twentieth": "20", "thirtieth": "30",
 }
 
 SPELLINGS: dict[str, str] = {
@@ -49,6 +58,7 @@ def normalize(text: str) -> list[str]:
     """Lower-case word tokens with numbers as single digits and spellings unified."""
     out: list[str] = []
     for w in re.findall(r"\w+", text.lower()):
+        w = re.sub(r"^(\d+)(st|nd|rd|th)$", r"\1", w)  # "16th" is the number 16
         w = SPELLINGS.get(w, w)
         w = NUMBER_WORDS.get(w, w)
         for part in w.split():

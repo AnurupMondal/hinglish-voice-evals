@@ -158,3 +158,12 @@ def test_other_spellings_of_digits():
     from hve.voice.normalize import digits
 
     assert digits("Nav saat chaar ek shunya paanch paanch paanch chha chha.") == "9741055566"
+
+
+def test_english_number_words_and_ordinals():
+    from hve.voice.normalize import digits, normalize
+
+    said, heard = "5:30 pm on the 16th works", "Five thirty P M on the sixteenth works"
+    assert digits(said) == digits(heard)
+    assert word_error_rate(normalize(said), normalize(heard)) == 2 / 9  # only "pm" heard as "p m"
+    assert digits("26 ko main bahar hoon") == digits("chabbis ko main bahar hoon")
