@@ -1,101 +1,67 @@
-# Build plan
+# Plan: fastest path to an application-ready version
 
-Twelve evenings, about two hours each. Each day ends with something that runs and a commit.
-"Learn" is the skill the day is really about, so you can talk about it in an interview from
-having done it, not from reading about it.
+The goal is a repo you can link in a Cekura application: an open Hinglish test suite for
+voice agents, with measured results and a short write-up of where the agent breaks. Nothing
+goes into the README that hasn't been run and measured.
 
-The goal is a public repo you can link in a Cekura application: an open Hinglish test suite
-for voice agents, with measured results and a short write-up of where the agent breaks.
+## Built (12 Dec 2026)
 
-## What you need to set up yourself
+- Clinic receptionist agent with a real booking database and six tools.
+- Seven caller personas, ten scenarios, simulated callers, many calls at once.
+- Hard checks against the database, an LLM judge, hand-labelling and Cohen's kappa for the
+  judge, reports, and a run-to-run comparison that flags regressions.
+- Voice mode: Sarvam text-to-speech and speech-to-text in the loop, noise mixed into the
+  audio at a set signal-to-noise ratio, and voice metrics (transcriber word error rate,
+  phone numbers that reach the agent intact, turn latency).
+- A Hinglish text-to-speech front end: Hindi words in Devanagari, English kept in Latin
+  script, phone numbers read digit by digit.
+- A one-click "live run" in GitHub Actions, so runs happen without keys on any laptop.
+- 29 offline tests, plus text and voice dry runs on every push.
 
-| What | When | Notes |
+## What's left, in order
+
+| Step | Needs from you | Time |
 |---|---|---|
-| Claude API credentials | Day 2 | `ant auth login`, or an `ANTHROPIC_API_KEY`. Runs cost money: start with 10 calls. |
-| Speech-to-text account (Sarvam AI or Google Cloud Speech-to-Text) | Day 5 | Pick after comparing both on Hinglish numbers. Sarvam is built for Indian code-mixed speech. |
-| Text-to-speech account (Sarvam AI Bulbul or Google Cloud Text-to-Speech) | Day 5 | Needs a fresh setup: an API key, or a new Google Cloud project with the Text-to-Speech API on and a service-account key. If you pick Sarvam for both, one key covers speech-to-text and text-to-speech. |
-| GitHub Actions secret `ANTHROPIC_API_KEY` | Day 4 | Only if you want regression runs in CI. |
+| 1. Smoke run: 10 calls, read every transcript, fix the caller prompt if it breaks character | `ANTHROPIC_API_KEY` repo secret, your yes to spend | under an hour |
+| 2. Full text run: 64 pairs x 2 repeats = 128 calls, with the judge | your yes to spend | about an hour |
+| 3. Hand-label 30 calls (`hve label`), measure judge agreement (`hve agreement`) | about an hour of your time | 1 hour |
+| 4. Voice run: 64 calls through Sarvam, then the same with the front end off | `SARVAM_API_KEY` repo secret | about an hour |
+| 5. Write-up: failure kinds with counts, transcript excerpts, voice numbers, judge agreement; results into the README | nothing | a few hours |
+| 6. Make the repo public and link it in the application | your call | minutes |
 
-## Week 1: text mode, end to end
+Steps 1 to 3 give a complete text-mode result; step 4 adds the voice result. If time is
+tight, steps 1, 2 and 5 alone are enough for a first link, with voice added after.
 
-### Day 1: foundations (done, 12 Dec 2026)
-- Clinic database with doctors, weekly hours and 30-minute slots, one in-memory copy per call.
-- Receptionist agent: Hinglish system prompt, six tools, a manual tool-use loop.
-- Seven personas, ten scenarios with expected end states, seeded line noise.
-- Parallel runner, hard checks, LLM judge, labelling tool, Cohen's kappa, report, run comparison.
-- 19 offline tests with scripted model replies; a 100-call dry run with fake models.
-- Learn: why the agent is tested through its database, not its words.
+Costs are rough guesses until the smoke run measures them: about $0.30 a call on Opus 5.5
+with Opus callers, so roughly $3 for step 1 and $40 to $50 for step 2 with the judge.
+Sonnet 5.5 or Haiku 5.5 for the agent and callers would cost a fraction of that; the live-run
+workflow lets you pick the model each time.
 
-### Day 2: first live run
-- `hve run --limit 10`, then read all ten transcripts with `hve show`. Fix caller-prompt
-  problems first (a simulator that breaks character makes every score meaningless).
-- Then the full matrix: `hve run --repeats 2` (128 calls). Note pass rates per check.
-- Sort failures into a short list of kinds (wrong date maths, booked without confirming,
-  misheard number accepted, etc.). This list becomes the write-up's skeleton.
-- Learn: reading transcripts is most of evaluation work; a failure taxonomy.
+## Keys to set up
 
-### Day 3: calibrate the judge
-- `hve label <run> --n 30`: hand-score 30 calls on the five judge criteria.
-- `hve score <run> --judge`, then `hve agreement <run>`. Kappa below about 0.6 on a
-  criterion means its definition is vague: rewrite it, re-judge, measure again.
-- Learn: LLM-as-judge, why raw agreement misleads when most calls pass, Cohen's kappa.
+| Key | Where | Used for |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | GitHub repo > Settings > Secrets and variables > Actions | every live run |
+| `SARVAM_API_KEY` | same place; the key comes from the Sarvam AI dashboard | voice runs only |
 
-### Day 4: regressions
-- Make a deliberately worse prompt (drop "check availability before you offer a time"),
-  run, and check that `hve compare` flags the scenarios it should.
-- Add a GitHub Action that runs a 20-call subset when the prompt or tools change, and fails
-  on a regression. Keep the subset fixed so runs are comparable.
-- Learn: evals as CI, noise between runs, why repeats matter.
+On your own machine, `ant auth login` works instead of the Claude key, and the Sarvam key
+goes in your environment (see `.env.example`).
 
-## Week 2: voice
+## Not built yet (after the application, if useful)
 
-### Day 5: the agent speaks
-- Put the same agent behind a Pipecat pipeline: transport, voice activity detection,
-  speech-to-text, Claude with the same tools, then a Hindi text-to-speech voice
-  (Sarvam Bulbul or Google Chirp 3 HD `hi-IN`, whichever you set up).
-- Talk to it from your browser with Pipecat's WebRTC client. Try your own Hinglish.
-- Learn: a voice pipeline's parts, turn-taking, where latency comes from.
+- Real-time streaming voice (Pipecat): today's voice mode is turn by turn, so it measures
+  what the transcriber hears and how long each stage takes, but not barge-in or the delay
+  before the first word of a streamed reply.
+- Recorded background noise (traffic, crowd); today's noise is white noise unless you pass
+  a WAV with `--noise`.
+- A regression check in CI on every prompt change (the `hve compare` command exists; it
+  needs a stored baseline run first).
 
-### Day 6: Hinglish text-to-speech front end
-- The agent writes Roman-script Hinglish, and a Hindi voice often reads that badly
-  ("kal" as "cal", numbers in English). Build a small front end in this repo that turns
-  Roman Hinglish into Devanagari Hindi, keeps English words in Latin, and spells out
-  dates, times and phone numbers the way a receptionist says them. It sits in front of
-  text-to-speech for both the agent and the callers.
-- It lives here, in Python, so the suite doesn't depend on any other project being up.
-  The approach in your old TTS bot repo is a useful reference, but nothing here relies on it.
-- Measure: with and without it, on the same 20 agent lines (listen, then a speech-to-text
-  round trip as a rough automatic check).
-- Learn: text normalisation for TTS, why code-mixed text trips up voices.
+## What you can talk about in an interview
 
-### Day 7: the caller calls
-- A second Pipecat bot plays the persona: caller LLM, TTS, then audio into the agent over a
-  WebSocket. Mix in recorded noise (traffic, fan, crowd) at set signal-to-noise ratios.
-- Interrupter persona barges in: starts speaking while the agent is still talking.
-- Learn: audio frames and sample rates, SNR, simulating a real phone line.
-
-### Day 8: voice metrics and 100 calls at once
-- Measure per turn: caller stops speaking to agent's first audio (p50, p95); barge-in to
-  agent going quiet; numbers misheard by speech-to-text.
-- Run 100 voice calls in parallel. Your proxy load-testing work applies: watch rate limits,
-  connection limits and where latency grows with load.
-- Learn: latency budgets in voice, load testing a real-time system.
-
-### Day 9: one comparison that teaches something
-- Pick one: speech-to-text provider A vs B on Hinglish numbers, or agent effort low vs
-  medium (quality against reply time). Same scenarios, `hve compare`, a short note.
-- Learn: running a fair experiment, separating noise from a real difference.
-
-### Day 10: package the benchmark
-- Version the scenarios and personas as a dataset with a data card (what's in it, how it
-  was made, its limits). Add an adapter so anyone can test their own agent: any object with
-  `respond(text)`, or a WebSocket voice endpoint.
-- Learn: benchmark design, leakage, why fixed "today" dates and seeds matter.
-
-### Day 11: the write-up
-- "Where a Hinglish voice agent breaks": the failure kinds from Day 2 with real counts,
-  short transcript excerpts, latency numbers, judge agreement. Only measured numbers.
-
-### Day 12: publish
-- Final README with results, a two-minute demo video, make the repo public (your call),
-  and link it in the Cekura application.
+- Why the agent is scored through its database, not its words, and where an LLM judge is
+  still needed.
+- Why raw agreement with a judge misleads when most calls pass, and what kappa fixes.
+- What a transcriber does to numbers on a noisy line, measured, and why Hinglish text needs
+  a front end before a Hindi voice reads it.
+- Running 100 calls at once: rate limits, retries, and why every call gets its own database.

@@ -13,19 +13,21 @@ cancels appointments through real tools, so success can be checked in its databa
 
 ## Status
 
-This is being built in the open, one step at a time. The plan is in [PLAN.md](PLAN.md).
+The plan and what's left are in [PLAN.md](PLAN.md).
 
 | Part | State |
 |---|---|
-| Clinic agent with booking tools (text mode) | Built, unit-tested with scripted model replies |
+| Clinic agent with booking tools | Built, unit-tested with scripted model replies |
 | Caller personas and 10 scenarios | Built |
-| Simulated line noise (speech-to-text errors, text mode) | Built |
 | Parallel runner | Built. A dry run with fake models completes 100 calls at once |
 | Hard checks | Built, unit-tested |
 | LLM judge, hand-labelling tool, agreement (Cohen's kappa) | Built, not yet run on live calls |
 | Run comparison for regressions | Built |
-| First run against a live model | Not yet |
-| Voice mode (Pipecat, speech-to-text, Hinglish text-to-speech) | Planned |
+| Voice mode: Sarvam text-to-speech and speech-to-text in the loop, noise at a set SNR | Built, tested offline with fake speech; not yet run against Sarvam |
+| Hinglish text-to-speech front end | Built, unit-tested |
+| Live runs from GitHub Actions | Built; waits for the API key secrets |
+| Results from a live model | Not yet |
+| Real-time streaming voice and barge-in | Not built |
 
 No result in this README comes from a live model yet. Numbers will be added as they are measured.
 
@@ -38,8 +40,9 @@ No result in this README comes from a live model yet. Numbers will be added as t
                          ┌──────────────────────────────────────────────┐
                          │  Caller simulator (LLM in character)         │
                          └───────────────┬──────────────────────────────┘
-                     caller's words      │ line noise: dropped words,
-                                         │ misheard numbers (seeded)
+                     caller's words      │ text mode: seeded transcription errors
+                                         │ voice mode: Sarvam voice -> noise at a set
+                                         │ SNR -> Sarvam speech-to-text
                                          v
                          ┌──────────────────────────────────────────────┐
                          │  Agent under test: clinic receptionist       │
@@ -64,11 +67,13 @@ No result in this README comes from a live model yet. Numbers will be added as t
             report.md, and a comparison against an earlier run
 ```
 
-Everything runs in text mode today. Voice mode will put the same agent behind a Pipecat
-pipeline (speech-to-text, Claude, then Hindi text-to-speech behind a small Roman-to-Devanagari
-front end built in this repo), and replace the simulated line noise with real noise mixed
-into audio. The voice part needs its own speech-to-text and text-to-speech accounts; see
-[PLAN.md](PLAN.md).
+In text mode the caller's words reach the agent with simulated transcription errors. In
+voice mode (`--voice sarvam`) they're spoken by a Sarvam voice, noise is mixed into the
+audio at the persona's signal-to-noise ratio, and the agent gets whatever Sarvam's
+transcriber heard. The agent's replies go through the Hinglish front end (Hindi words in
+Devanagari, English in Latin script, phone numbers digit by digit) and a second voice. Voice
+mode is turn by turn, not streaming, so it measures what gets misheard and how long each
+stage takes, but not barge-in.
 
 ## Quick start
 
@@ -85,10 +90,21 @@ hve show runs/<run> s02_slot_taken__impatient__r0 # read one transcript
 
 hve run --repeats 2 --concurrency 50              # all 64 scenario-persona pairs, twice
 hve compare runs/<before> runs/<after>            # exits 1 if a pair got worse
+
+# Voice mode: also needs SARVAM_API_KEY
+hve run --voice sarvam --limit 10 --save-audio    # keeps every turn's audio to listen to
+hve run --voice sarvam --no-frontend --limit 10   # same, Roman Hinglish sent to the voice as is
+hve speak "Ji, kal shaam 5 baje slot free hai" --out line.wav   # hear one line
+hve gaps runs/<run>                               # Hindi words the front end missed
 ```
 
-`hve run --dry-run` swaps every model for a fake with random delays, to test the runner
-without spending anything. Its scores mean nothing about any agent.
+Without a laptop setup: add the secrets `ANTHROPIC_API_KEY` (and `SARVAM_API_KEY` for voice)
+to the GitHub repo, then Actions > live run > Run workflow. The report appears on the run's
+summary page and the full run folder is attached to it.
+
+`hve run --dry-run` swaps every model for a fake with random delays, and `--voice fake`
+swaps the speech services for fakes, to test the plumbing without spending anything. Their
+scores mean nothing about any agent.
 
 Settings live in environment variables (see [.env.example](.env.example)). Each role (agent,
 caller, judge) has its own model and effort. The agent and caller default to low effort,
@@ -105,7 +121,7 @@ the API's server-side refusal fallback; set `HVE_REFUSAL_FALLBACK=0` to turn it 
 | `hindi_numbers` | Phone numbers, times and dates in Hindi words ("saade paanch", "unnees tarikh") |
 | `english_only` | Agent should switch to English |
 | `elderly_unsure` | Asks for repeats, mixes up days |
-| `noisy_line` | 12% of words hit by simulated speech-to-text errors |
+| `noisy_line` | Text mode: 12% of words hit by simulated transcription errors. Voice mode: speech 5 dB above the noise (other personas get 20 dB) |
 
 ## Scenarios
 
@@ -123,7 +139,8 @@ A test checks that every expected booking is actually possible in the clinic's s
 src/hve/
   clinic/    agent under test: clinic DB, tools, receptionist prompt and tool loop
   sim/       personas and scenarios, caller simulator, line noise, the call loop
-  scoring/   hard checks, LLM judge, judge-vs-human agreement
+  voice/     speech providers (Sarvam, fakes), noise mixing, Hinglish front end, voice channel
+  scoring/   hard checks, voice metrics, LLM judge, judge-vs-human agreement
   runner.py  runs many calls at once, writes runs/<id>/calls.jsonl and manifest.json
   report.py  report.md and run-to-run comparison
   cli.py     the hve command
