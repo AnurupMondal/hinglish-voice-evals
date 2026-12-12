@@ -108,6 +108,16 @@ jobs:
                   if not c["passed"]:
                       print("   judge", n, "->", c.get("reason", ""))
               print(render_transcript(rec))
+              voice_turns = [t for t in rec["turns"] if t["role"] == "caller" and "voice" in t]
+              if voice_turns:
+                  from hve.stats import word_error_rate
+                  from hve.voice.frontend import to_roman
+                  print("  -- caller turns through speech (said / sent to the voice / heard) --")
+                  for t in voice_turns:
+                      wer = word_error_rate(t["text"], to_roman(t["heard"]))
+                      print(f"  said:  {t['text']}")
+                      print(f"  voice: {t['voice'].get('spoken', '')}")
+                      print(f"  heard: {t['heard']}   [word error rate {wer:.0%}]")
           tot = {}
           calls = load_calls(run)
           for rec in calls:
