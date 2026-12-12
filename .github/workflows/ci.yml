@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[dev]'
+      - run: pytest -q
+      - name: Dry run of the full pipeline (fake models, no API calls)
+        run: |
+          hve run --dry-run --repeats 2 --limit 100 --concurrency 100 --label ci
+          RUN=$(ls -d runs/*-ci)
+          hve score "$RUN"
+          hve report "$RUN" > /dev/null
