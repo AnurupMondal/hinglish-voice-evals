@@ -21,15 +21,33 @@ The plan and what's left are in [PLAN.md](PLAN.md).
 | Caller personas and 10 scenarios | Built |
 | Parallel runner | Built. A dry run with fake models completes 100 calls at once |
 | Hard checks | Built, unit-tested |
-| LLM judge, hand-labelling tool, agreement (Cohen's kappa) | Built, not yet run on live calls |
+| LLM judge, hand-labelling tool, agreement (Cohen's kappa) | Judge run on 136 live calls; not yet checked against hand labels |
 | Run comparison for regressions | Built |
 | Voice mode: Sarvam text-to-speech and speech-to-text in the loop, noise at a set SNR | Built, tested offline with fake speech; not yet run against Sarvam |
 | Hinglish text-to-speech front end | Built, unit-tested |
-| Live runs from GitHub Actions | Built; waits for the API key secrets |
-| Results from a live model | Not yet |
+| Live runs from GitHub Actions | Built and used for every result below |
+| Results from a live model | Text mode, 136 calls on Opus 5.5: see below |
 | Real-time streaming voice and barge-in | Not built |
 
-No result in this README comes from a live model yet. Numbers will be added as they are measured.
+## First results (12 December 2026, text mode)
+
+136 simulated calls against the clinic agent on Claude Opus 5.5, covering every one of the 64
+scenario and persona pairs at least twice. Full tables, failure details and cost are in
+[results/2026-12-12-baseline.md](results/2026-12-12-baseline.md).
+
+- **122 of 136 calls passed every hard check (90%).** The database ended up as the caller
+  wanted in 126.
+- **One whole scenario failed: 0 of 10 calls** where the caller first asks which medicine to
+  take, then wants to book. The agent's prompt sent medical questions straight to staff, so
+  the booking never happened.
+- **The agent spoke its own planning notes aloud** ("Need phone number to find appointment")
+  in 7 calls, which the LLM judge caught and the hard checks could not.
+- **Agent reply time** was a median of 2.0 to 3.5 seconds without speech, too slow for a live
+  call without streaming.
+- **Cost** was about $0.10 a call including the judge.
+
+The agent's prompt has since been fixed for these failures; the fixed version has not been
+measured yet. The judge's numbers are not yet checked against hand labels.
 
 ## How a call works
 
