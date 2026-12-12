@@ -22,20 +22,21 @@ goes into the README that hasn't been run and measured.
 
 | Step | Needs from you | Time |
 |---|---|---|
-| 1. Smoke run: 10 calls, read every transcript, fix the caller prompt if it breaks character | `ANTHROPIC_API_KEY` repo secret, your yes to spend | under an hour |
+| 1. Smoke run: 10 calls, read every transcript, fix the caller prompt if it breaks character | done 12 Dec: 9/10 passed; the one failure was the simulated caller hanging up before the booking, now fixed | done |
 | 2. Full text run: 64 pairs x 2 repeats = 128 calls, with the judge | your yes to spend | about an hour |
 | 3. Hand-label 30 calls (`hve label`), measure judge agreement (`hve agreement`) | about an hour of your time | 1 hour |
 | 4. Voice run: 64 calls through Sarvam, then the same with the front end off | `SARVAM_API_KEY` repo secret | about an hour |
 | 5. Write-up: failure kinds with counts, transcript excerpts, voice numbers, judge agreement; results into the README | nothing | a few hours |
 | 6. Make the repo public and link it in the application | your call | minutes |
 
-Steps 1 to 3 give a complete text-mode result; step 4 adds the voice result. If time is
+Steps 2 and 3 give a complete text-mode result; step 4 adds the voice result. If time is
 tight, steps 1, 2 and 5 alone are enough for a first link, with voice added after.
 
-Costs are rough guesses until the smoke run measures them: about $0.30 a call on Opus 5.5
-with Opus callers, so roughly $3 for step 1 and $40 to $50 for step 2 with the judge.
-Sonnet 5.5 or Haiku 5.5 for the agent and callers would cost a fraction of that; the live-run
-workflow lets you pick the model each time.
+Measured cost (smoke run, 12 Dec): 10 calls on Opus 5.5 used 225,766 input and 7,897 output
+tokens in total, about $1.06, or about $0.11 a call. Step 2 is then about $14 for the calls;
+the judge runs at high effort and hasn't been measured yet, so the step's total is a guess
+of $20 to $25. Sonnet 5.5 or Haiku 5.5 would cost a fraction of that; the live-run workflow
+lets you pick the model each time.
 
 ## Keys to set up
 
