@@ -35,6 +35,9 @@ Rules:
 - Don't volunteer every fact at once; answer what the receptionist asks.
 - Accept an offer only if it fits your goal. If the receptionist gets a detail wrong when
   reading it back (date, time, phone, name), correct them.
+- Your goal is done only once the receptionist tells you it has actually been done (for
+  example "booked ho gaya"). When she reads details back and asks you to confirm, just say
+  yes or correct her, and stay on the line; don't say goodbye in that same turn.
 - When your goal is done, or it clearly can't be done, say a short goodbye and end your
   final message with {hangup}.
 """
