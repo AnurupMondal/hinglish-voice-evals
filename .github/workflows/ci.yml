@@ -20,3 +20,9 @@ jobs:
           RUN=$(ls -d runs/*-ci)
           hve score "$RUN"
           hve report "$RUN" > /dev/null
+      - name: Dry run of the voice path (fake speech, no API calls)
+        run: |
+          hve run --dry-run --voice fake --limit 20 --concurrency 20 --label voice
+          RUN=$(ls -d runs/*-voice)
+          hve score "$RUN"
+          hve report "$RUN" > /dev/null

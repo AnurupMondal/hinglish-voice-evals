@@ -1,0 +1,79 @@
+name: live run
+
+# Runs real simulated calls against Claude (and Sarvam, for voice). Every run costs money,
+# so it only starts by hand: Actions tab > live run > Run workflow.
+# Needs the repository secret ANTHROPIC_API_KEY, and SARVAM_API_KEY for voice runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      calls:
+        description: "How many calls (the first N of the scenario x persona matrix; 64 is all of it once)"
+        default: "10"
+      repeats:
+        description: "Times to run each scenario and persona pair"
+        default: "1"
+      model:
+        description: "Model for the agent and the callers"
+        type: choice
+        default: claude-opus-5-5
+        options: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]
+      judge:
+        description: "Also score every call with the LLM judge (Opus 5.5)"
+        type: boolean
+        default: false
+      voice:
+        description: "Put Sarvam speech-to-text and text-to-speech in the loop"
+        type: boolean
+        default: false
+      concurrency:
+        description: "Calls at once"
+        default: "10"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+      HVE_AGENT_MODEL: ${{ inputs.model }}
+      HVE_CALLER_MODEL: ${{ inputs.model }}
+      CALLS: ${{ inputs.calls }}
+      REPEATS: ${{ inputs.repeats }}
+      CONCURRENCY: ${{ inputs.concurrency }}
+      JUDGE: ${{ inputs.judge }}
+      VOICE: ${{ inputs.voice }}
+    steps:
+      - name: Check the keys are set
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Add the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          if [ "$VOICE" = "true" ] && [ -z "$SARVAM_API_KEY" ]; then
+            echo "::error::Voice runs need the repository secret SARVAM_API_KEY."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Run calls
+        run: |
+          VOICE_ARGS=""
+          if [ "$VOICE" = "true" ]; then VOICE_ARGS="--voice sarvam --save-audio"; fi
+          hve run --limit "$CALLS" --repeats "$REPEATS" --concurrency "$CONCURRENCY" --label live $VOICE_ARGS
+      - name: Score and report
+        run: |
+          RUN=$(ls -d runs/*-live)
+          if [ "$JUDGE" = "true" ]; then hve score "$RUN" --judge; else hve score "$RUN"; fi
+          hve report "$RUN" > /dev/null
+          cat "$RUN/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-run
+          path: runs/
+          retention-days: 30
