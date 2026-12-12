@@ -27,7 +27,7 @@ goes into the README that hasn't been run and measured.
 | 3. Hand-label 30 calls (`hve label`), measure judge agreement (`hve agreement`) | about an hour of your time | 1 hour |
 | 4. Voice run: 64 calls through Sarvam, then the same with the front end off | `SARVAM_API_KEY` repo secret | about an hour |
 | 5. Write-up: failure kinds with counts, transcript excerpts, voice numbers, judge agreement; results into the README | nothing; the text-mode part is in results/ and the README | a few hours |
-| 5a. Rerun after the agent fixes and compare (`hve compare`), to show the suite catching and confirming a fix | your yes to spend, about $14 for 128 calls | under an hour |
+| 5a. Rerun after the agent fixes and compare, to show the suite catching and confirming a fix | done 12 Dec: three rounds, 127 of 128 in the final run; see results/2026-12-12-after-fixes.md | done |
 | 6. Make the repo public and link it in the application | your call | minutes |
 
 Step 3 makes the text-mode result trustworthy; step 4 adds the voice result. If time is

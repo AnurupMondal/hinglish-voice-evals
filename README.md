@@ -21,33 +21,39 @@ The plan and what's left are in [PLAN.md](PLAN.md).
 | Caller personas and 10 scenarios | Built |
 | Parallel runner | Built. A dry run with fake models completes 100 calls at once |
 | Hard checks | Built, unit-tested |
-| LLM judge, hand-labelling tool, agreement (Cohen's kappa) | Judge run on 136 live calls; not yet checked against hand labels |
+| LLM judge, hand-labelling tool, agreement (Cohen's kappa) | Judge run on every live call; not yet checked against hand labels |
 | Run comparison for regressions | Built |
 | Voice mode: Sarvam text-to-speech and speech-to-text in the loop, noise at a set SNR | Built, tested offline with fake speech; not yet run against Sarvam |
 | Hinglish text-to-speech front end | Built, unit-tested |
 | Live runs from GitHub Actions | Built and used for every result below |
-| Results from a live model | Text mode, 136 calls on Opus 5.5: see below |
+| Results from a live model | Text mode: a baseline and three rounds of fixes, see below |
 | Real-time streaming voice and barge-in | Not built |
 
-## First results (12 December 2026, text mode)
+## Results (12 December 2026, text mode)
 
-136 simulated calls against the clinic agent on Claude Opus 5.5, covering every one of the 64
-scenario and persona pairs at least twice. Full tables, failure details and cost are in
-[results/2026-12-12-baseline.md](results/2026-12-12-baseline.md).
+Simulated calls against the clinic agent on Claude Opus 5.5, every one of the 64 scenario and
+persona pairs at least twice, scored by hard checks and an LLM judge. Full tables:
+[baseline](results/2026-12-12-baseline.md) and [before and after the fixes](results/2026-12-12-after-fixes.md).
 
-- **122 of 136 calls passed every hard check (90%).** The database ended up as the caller
-  wanted in 126.
-- **One whole scenario failed: 0 of 10 calls** where the caller first asks which medicine to
-  take, then wants to book. The agent's prompt sent medical questions straight to staff, so
-  the booking never happened.
-- **The agent spoke its own planning notes aloud** ("Need phone number to find appointment")
-  in 7 calls, which the LLM judge caught and the hard checks could not.
-- **Agent reply time** was a median of 2.0 to 3.5 seconds without speech, too slow for a live
-  call without streaming.
-- **Cost** was about $0.10 a call including the judge.
+| | Baseline (136 calls) | After three rounds of fixes (128 calls) |
+|---|---|---|
+| Passed every hard check | 122 (90%) | 127 (99%) |
+| Medical question, then book | 0 of 10 | 10 of 10 |
+| Agent spoke its planning notes aloud | 7 calls | 1 call |
+| Judge: natural phone language | 90% | 97% |
 
-The agent's prompt has since been fixed for these failures; the fixed version has not been
-measured yet. The judge's numbers are not yet checked against hand labels.
+- **The baseline found a whole scenario failing**: a caller who asks which medicine to take
+  and then wants to book was transferred to staff every time, because of the agent's prompt.
+- **The suite caught a regression from its own fix.** The second round of prompt changes
+  cleared the judge's complaints but broke 16 of 62 calls elsewhere (the agent called English
+  callers "ji", and a vague scenario let it book the wrong Saturday). The third round fixed
+  both.
+- **Agent reply time** is a median of about 1.9 seconds before any speech, too slow for a
+  live call without streaming.
+- **Cost** is about $0.13 a call including the judge.
+
+The judge's numbers are not yet checked against hand labels, and none of this has run with
+speech in the loop yet.
 
 ## How a call works
 
