@@ -140,10 +140,11 @@ def voice_stats(record: dict[str, Any]) -> dict[str, Any]:
     if not callers:
         return {}
     from ..voice.frontend import to_roman  # a Devanagari transcript is compared after romanising
+    from ..voice.normalize import digits, normalize  # "6" and "chhah" are the same word
 
-    wers = [word_error_rate(t["text"], to_roman(t["heard"])) for t in callers]
+    wers = [word_error_rate(normalize(t["text"]), normalize(to_roman(t["heard"]))) for t in callers]
     digit_turns = [t for t in callers if re.search(r"\d", t["text"])]
-    digits_kept = sum(re.sub(r"\D", "", t["text"]) in re.sub(r"\D", "", t["heard"]) for t in digit_turns)
+    digits_kept = sum(digits(t["text"]) in digits(to_roman(t["heard"])) for t in digit_turns)
     turn_ms = []
     for prev, cur in zip(turns, turns[1:]):
         if prev["role"] == "caller" and cur["role"] == "agent" and "voice" in prev and "voice" in cur:

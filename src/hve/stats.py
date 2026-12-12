@@ -27,12 +27,13 @@ def cohens_kappa(a: list[bool], b: list[bool]) -> float | None:
     return (observed - expected) / (1 - expected)
 
 
-def word_error_rate(reference: str, hypothesis: str) -> float:
-    """Word-level edit distance / reference length, after lower-casing and dropping punctuation."""
+def word_error_rate(reference: str | list[str], hypothesis: str | list[str]) -> float:
+    """Word-level edit distance / reference length. Strings are lower-cased and stripped of
+    punctuation; pass lists of tokens to compare text you have normalised yourself."""
     import re
 
-    ref = re.findall(r"\w+", reference.lower())
-    hyp = re.findall(r"\w+", hypothesis.lower())
+    ref = re.findall(r"\w+", reference.lower()) if isinstance(reference, str) else reference
+    hyp = re.findall(r"\w+", hypothesis.lower()) if isinstance(hypothesis, str) else hypothesis
     if not ref:
         return 0.0 if not hyp else 1.0
     prev = list(range(len(hyp) + 1))

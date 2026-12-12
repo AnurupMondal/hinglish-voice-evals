@@ -26,6 +26,10 @@ on:
         description: "Put Sarvam speech-to-text and text-to-speech in the loop"
         type: boolean
         default: false
+      frontend:
+        description: "Voice runs: rewrite Hinglish in Devanagari for the voice (off sends Roman text as is)"
+        type: boolean
+        default: true
       concurrency:
         description: "Calls at once"
         default: "10"
@@ -47,6 +51,7 @@ jobs:
       CONCURRENCY: ${{ inputs.concurrency }}
       JUDGE: ${{ inputs.judge }}
       VOICE: ${{ inputs.voice }}
+      FRONTEND: ${{ inputs.frontend }}
       SCENARIOS: ${{ inputs.scenarios }}
     steps:
       - name: Check the keys are set
@@ -68,6 +73,7 @@ jobs:
         run: |
           VOICE_ARGS=""
           if [ "$VOICE" = "true" ]; then VOICE_ARGS="--voice sarvam --save-audio"; fi
+          if [ "$VOICE" = "true" ] && [ "$FRONTEND" = "false" ]; then VOICE_ARGS="$VOICE_ARGS --no-frontend"; fi
           ONLY_ARGS=""
           if [ -n "$SCENARIOS" ]; then ONLY_ARGS="--only-scenarios $SCENARIOS"; fi
           hve run --limit "$CALLS" --repeats "$REPEATS" --concurrency "$CONCURRENCY" --label live $VOICE_ARGS $ONLY_ARGS
@@ -112,9 +118,10 @@ jobs:
               if voice_turns:
                   from hve.stats import word_error_rate
                   from hve.voice.frontend import to_roman
+                  from hve.voice.normalize import normalize
                   print("  -- caller turns through speech (said / sent to the voice / heard) --")
                   for t in voice_turns:
-                      wer = word_error_rate(t["text"], to_roman(t["heard"]))
+                      wer = word_error_rate(normalize(t["text"]), normalize(to_roman(t["heard"])))
                       print(f"  said:  {t['text']}")
                       print(f"  voice: {t['voice'].get('spoken', '')}")
                       print(f"  heard: {t['heard']}   [word error rate {wer:.0%}]")

@@ -122,3 +122,24 @@ async def test_sarvam_requests_match_the_documented_api():
     assert b'name="model"' in stt_req.content and b"saaras:v4" in stt_req.content
     assert b'name="mode"' in stt_req.content and b"translit" in stt_req.content
     assert text == "kal shaam 6 baje"
+
+
+def test_numbers_said_as_words_are_not_transcription_errors():
+    # Pairs from a real voice run: the caller wrote digits, the transcriber wrote Hindi words.
+    from hve.voice.normalize import digits, normalize
+
+    said, heard = "Ji, 9845012345.", "Ji nau aath chaar paanch shoonya ek do teen chaar paanch."
+    assert word_error_rate(normalize(said), normalize(heard)) == 0
+    assert digits(said) == digits(heard) == "9845012345"
+    said = "Haan, Dr. Sharma ke saath kal shaam 6 baje appointment chahiye, jaldi."
+    heard = "Haan, Doctor Sharma ke saath kal shaam chhah baje appointment chahiye jaldi."
+    assert word_error_rate(normalize(said), normalize(heard)) == 0
+    assert word_error_rate(normalize("Nahi ji, bas"), normalize("Nahi jee, bas")) == 0
+
+
+def test_a_wrong_digit_still_counts():
+    from hve.voice.normalize import digits, normalize
+
+    said, heard = "9845012345", "nau aath chaar paanch shoonya ek do teen chaar saat"
+    assert word_error_rate(normalize(said), normalize(heard)) == 0.1
+    assert digits(said) not in digits(heard)
