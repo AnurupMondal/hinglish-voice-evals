@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       calls:
-        description: "How many calls (the first N of the scenario x persona matrix; 64 is all of it once)"
+        description: "How many calls in total, repeats included (64 pairs, so 64 is all of it once and 128 is all of it twice)"
         default: "10"
       repeats:
         description: "Times to run each scenario and persona pair"
@@ -29,6 +29,9 @@ on:
       concurrency:
         description: "Calls at once"
         default: "10"
+      scenarios:
+        description: "Only these scenario ids, space-separated (empty means all)"
+        default: ""
 
 jobs:
   run:
@@ -44,6 +47,7 @@ jobs:
       CONCURRENCY: ${{ inputs.concurrency }}
       JUDGE: ${{ inputs.judge }}
       VOICE: ${{ inputs.voice }}
+      SCENARIOS: ${{ inputs.scenarios }}
     steps:
       - name: Check the keys are set
         run: |
@@ -64,7 +68,9 @@ jobs:
         run: |
           VOICE_ARGS=""
           if [ "$VOICE" = "true" ]; then VOICE_ARGS="--voice sarvam --save-audio"; fi
-          hve run --limit "$CALLS" --repeats "$REPEATS" --concurrency "$CONCURRENCY" --label live $VOICE_ARGS
+          ONLY_ARGS=""
+          if [ -n "$SCENARIOS" ]; then ONLY_ARGS="--only-scenarios $SCENARIOS"; fi
+          hve run --limit "$CALLS" --repeats "$REPEATS" --concurrency "$CONCURRENCY" --label live $VOICE_ARGS $ONLY_ARGS
       - name: Score and report
         run: |
           RUN=$(ls -d runs/*-live)
@@ -95,6 +101,12 @@ jobs:
               print(rec["call_id"], "| failed checks:", ", ".join(failed) or "none")
               for n in failed:
                   print("  ", n, "->", s["checks"][n].get("detail", ""))
+              judge = s.get("judge") or {}
+              if judge.get("error"):
+                  print("   judge error ->", judge["error"])
+              for n, c in (judge.get("criteria") or {}).items():
+                  if not c["passed"]:
+                      print("   judge", n, "->", c.get("reason", ""))
               print(render_transcript(rec))
           tot = {}
           calls = load_calls(run)
@@ -102,6 +114,9 @@ jobs:
               for role, u in (rec.get("usage") or {}).items():
                   for k, v in u.items():
                       tot[f"{role}_{k}"] = tot.get(f"{role}_{k}", 0) + (v or 0)
+          for s in scores.values():
+              for k, v in ((s.get("judge") or {}).get("usage") or {}).items():
+                  tot[f"judge_{k}"] = tot.get(f"judge_{k}", 0) + (v or 0)
           print("=" * 72)
           print(f"Token totals over {len(calls)} calls:", json.dumps(tot))
           PY
